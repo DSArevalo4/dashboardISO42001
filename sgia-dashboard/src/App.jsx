@@ -1,14 +1,18 @@
 import { useState } from 'react'
-import { BarChart3, FileText, Users, Settings, Bell, Search, Activity, TrendingUp, Clock, Target, AlertTriangle, CheckCircle2, Shield } from 'lucide-react'
+import { BarChart3, FileText, Users, Settings, Bell, Search, Activity, TrendingUp, Clock, Target, AlertTriangle, CheckCircle2, Shield, Edit2, Save, X } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs'
 import { Badge } from './components/ui/badge'
 import { Progress } from './components/ui/progress'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './components/ui/dialog'
+import { Input } from './components/ui/input'
+import { Label } from './components/ui/label'
+import { Button } from './components/ui/button'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
 function App() {
-  // Datos de KPIs basados en las tablas ISO 42001
-  const kpis = {
+  // Estados editables para KPIs
+  const [kpis, setKpis] = useState({
     uptime: 99.8,
     accuracy: 96.2,
     f1Score: 0.94,
@@ -18,24 +22,29 @@ function App() {
     risksCovered: 85,
     trainedTeam: 78,
     objectives: 92
-  }
+  })
 
-  // Datos históricos para gráficos
-  const performanceData = [
+  // Estado para edición inline
+  const [editingKpi, setEditingKpi] = useState(null)
+  const [tempValue, setTempValue] = useState('')
+
+  // Datos históricos editables
+  const [performanceData, setPerformanceData] = useState([
     { month: 'Ene', accuracy: 94.5, bias: 2.8, uptime: 98.5 },
     { month: 'Feb', accuracy: 95.1, bias: 2.5, uptime: 99.1 },
     { month: 'Mar', accuracy: 95.8, bias: 2.2, uptime: 99.3 },
     { month: 'Abr', accuracy: 96.2, bias: 1.8, uptime: 99.7 },
-  ]
+  ])
 
-  const incidentsData = [
+  const [incidentsData, setIncidentsData] = useState([
     { mes: 'Ene', incidentes: 3, resueltos: 3 },
     { mes: 'Feb', incidentes: 2, resueltos: 2 },
     { mes: 'Mar', incidentes: 1, resueltos: 1 },
     { mes: 'Abr', incidentes: 0, resueltos: 0 },
-  ]
+  ])
 
-  const requisitos = [
+  // Requisitos editables
+  const [requisitos, setRequisitos] = useState([
     {
       id: 1,
       nombre: 'Contexto de la organización',
@@ -113,9 +122,10 @@ function App() {
       estado: 'Planificado',
       progreso: 30
     }
-  ]
+  ])
 
-  const fases = [
+  // Fases editables
+  const [fases, setFases] = useState([
     {
       fase: 'F1 – Preparar',
       actividades: 'Contexto y alcance; Política SGIA; RACI; Mapa de stakeholders',
@@ -148,7 +158,7 @@ function App() {
       fecha: 'Continuo',
       progreso: 20
     }
-  ]
+  ])
 
   const raci = [
     { actividad: 'Política SGIA', R: 'Dirección', A: 'Líder SGIA', C: 'Ética / Legal', I: 'Todo el equipo' },
@@ -156,6 +166,37 @@ function App() {
     { actividad: 'Pipeline MLOps', R: 'Tech Lead', A: 'MLOps', C: 'Data Lead', I: 'PM' },
     { actividad: 'Auditoría interna', R: 'PMO/Auditor', A: 'Dirección', C: 'Tech Lead', I: 'Equipo' }
   ]
+
+  // Funciones de edición
+  const handleEditKpi = (kpiName, currentValue) => {
+    setEditingKpi(kpiName)
+    setTempValue(currentValue.toString())
+  }
+
+  const handleSaveKpi = (kpiName) => {
+    const numValue = parseFloat(tempValue)
+    if (!isNaN(numValue)) {
+      setKpis(prev => ({ ...prev, [kpiName]: numValue }))
+    }
+    setEditingKpi(null)
+  }
+
+  const handleCancelEdit = () => {
+    setEditingKpi(null)
+    setTempValue('')
+  }
+
+  const updateRequisitoProgreso = (id, newProgreso) => {
+    setRequisitos(prev => prev.map(req => 
+      req.id === id ? { ...req, progreso: Math.min(100, Math.max(0, newProgreso)) } : req
+    ))
+  }
+
+  const updateFaseProgreso = (index, newProgreso) => {
+    setFases(prev => prev.map((fase, i) => 
+      i === index ? { ...fase, progreso: Math.min(100, Math.max(0, newProgreso)) } : fase
+    ))
+  }
 
   const getStatusBadge = (estado) => {
     switch (estado) {
@@ -170,9 +211,75 @@ function App() {
     }
   }
 
+  // Componente de KPI Card editable
+  const EditableKpiCard = ({ title, value, unit = '%', icon: Icon, color, badge, kpiName }) => {
+    const isEditing = editingKpi === kpiName
+
+    return (
+      <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm hover:bg-[#1e293b]/70 transition p-6 relative group">
+        <CardContent className="p-0">
+          <div className="flex items-start justify-between mb-6">
+            <div className={`p-3 bg-${color}-500/10 rounded-xl`}>
+              <Icon className={`w-6 h-6 text-${color}-400`} />
+            </div>
+            <div className="flex items-center gap-2">
+              {badge && (
+                <Badge className={`bg-${color}-500/20 text-${color}-400 border-${color}-500/30 text-xs`}>
+                  {badge}
+                </Badge>
+              )}
+              <button
+                onClick={() => handleEditKpi(kpiName, value)}
+                className="opacity-0 group-hover:opacity-100 transition-opacity p-1.5 hover:bg-slate-700 rounded-lg"
+              >
+                <Edit2 className="w-4 h-4 text-slate-400" />
+              </button>
+            </div>
+          </div>
+          <div className="space-y-2">
+            {isEditing ? (
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  value={tempValue}
+                  onChange={(e) => setTempValue(e.target.value)}
+                  className="text-3xl font-bold h-auto bg-slate-800 border-slate-700"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveKpi(kpiName)
+                    if (e.key === 'Escape') handleCancelEdit()
+                  }}
+                />
+                <div className="flex gap-1">
+                  <button
+                    onClick={() => handleSaveKpi(kpiName)}
+                    className="p-2 bg-green-500/20 hover:bg-green-500/30 rounded-lg transition"
+                  >
+                    <Save className="w-4 h-4 text-green-400" />
+                  </button>
+                  <button
+                    onClick={handleCancelEdit}
+                    className="p-2 bg-red-500/20 hover:bg-red-500/30 rounded-lg transition"
+                  >
+                    <X className="w-4 h-4 text-red-400" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <h3 className="text-5xl font-bold text-white cursor-pointer" onClick={() => handleEditKpi(kpiName, value)}>
+                {value}{unit}
+              </h3>
+            )}
+            <p className="text-slate-400 text-sm">{title}</p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-[#0f1629]">
-      {/* Header Estilo Dark Professional */}
+      {/* Header */}
       <header className="bg-[#1a2035] border-b border-slate-800/50 sticky top-0 z-50 backdrop-blur-sm">
         <div className="container mx-auto px-8 py-4">
           <div className="flex items-center justify-between">
@@ -246,106 +353,69 @@ function App() {
 
           {/* DASHBOARD TAB */}
           <TabsContent value="dashboard" className="space-y-8">
-            {/* KPIs Principales - Grid 3x2 más grande */}
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-2xl font-bold text-white">KPIs Principales</h2>
+              <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30">
+                <Edit2 className="w-3 h-3 mr-1" />
+                Haz clic en los valores para editar
+              </Badge>
+            </div>
+
+            {/* KPIs Principales - Grid 3x2 */}
             <div className="grid gap-6 md:grid-cols-3">
-              <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm hover:bg-[#1e293b]/70 transition p-6">
-                <CardContent className="p-0">
-                  <div className="flex items-start justify-between mb-6">
-                    <div className="p-3 bg-emerald-500/10 rounded-xl">
-                      <CheckCircle2 className="w-6 h-6 text-emerald-400" />
-                    </div>
-                    <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-xs">
-                      +0.3%
-                    </Badge>
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-5xl font-bold text-white">{kpis.uptime}%</h3>
-                    <p className="text-slate-400 text-sm">Disponibilidad</p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm hover:bg-[#1e293b]/70 transition p-6">
-                <CardContent className="p-0">
-                  <div className="flex items-start justify-between mb-6">
-                    <div className="p-3 bg-blue-500/10 rounded-xl">
-                      <Activity className="w-6 h-6 text-blue-400" />
-                    </div>
-                    <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30 text-xs">
-                      +1.2%
-                    </Badge>
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-5xl font-bold text-white">{kpis.accuracy}%</h3>
-                    <p className="text-slate-400 text-sm">Accuracy del Modelo</p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm hover:bg-[#1e293b]/70 transition p-6">
-                <CardContent className="p-0">
-                  <div className="flex items-start justify-between mb-6">
-                    <div className="p-3 bg-purple-500/10 rounded-xl">
-                      <TrendingUp className="w-6 h-6 text-purple-400" />
-                    </div>
-                    <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30 text-xs">
-                      +0.04
-                    </Badge>
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-5xl font-bold text-white">{kpis.f1Score}</h3>
-                    <p className="text-slate-400 text-sm">F1 Score</p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm hover:bg-[#1e293b]/70 transition p-6">
-                <CardContent className="p-0">
-                  <div className="flex items-start justify-between mb-6">
-                    <div className="p-3 bg-cyan-500/10 rounded-xl">
-                      <Clock className="w-6 h-6 text-cyan-400" />
-                    </div>
-                    <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-xs">
-                      -15 min
-                    </Badge>
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-5xl font-bold text-white">{kpis.responseTime} min</h3>
-                    <p className="text-slate-400 text-sm">Tiempo de Respuesta</p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm hover:bg-[#1e293b]/70 transition p-6">
-                <CardContent className="p-0">
-                  <div className="flex items-start justify-between mb-6">
-                    <div className="p-3 bg-yellow-500/10 rounded-xl">
-                      <AlertTriangle className="w-6 h-6 text-yellow-400" />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-5xl font-bold text-white">{kpis.incidents}</h3>
-                    <p className="text-slate-400 text-sm">Incidentes Críticos</p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm hover:bg-[#1e293b]/70 transition p-6">
-                <CardContent className="p-0">
-                  <div className="flex items-start justify-between mb-6">
-                    <div className="p-3 bg-amber-500/10 rounded-xl">
-                      <Target className="w-6 h-6 text-amber-400" />
-                    </div>
-                    <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30 text-xs">
-                      +0.5%
-                    </Badge>
-                  </div>
-                  <div className="space-y-2">
-                    <h3 className="text-5xl font-bold text-white">{kpis.bias}%</h3>
-                    <p className="text-slate-400 text-sm">Sesgo del Modelo</p>
-                  </div>
-                </CardContent>
-              </Card>
+              <EditableKpiCard
+                title="Disponibilidad"
+                value={kpis.uptime}
+                unit="%"
+                icon={CheckCircle2}
+                color="emerald"
+                badge="+0.3%"
+                kpiName="uptime"
+              />
+              <EditableKpiCard
+                title="Accuracy del Modelo"
+                value={kpis.accuracy}
+                unit="%"
+                icon={Activity}
+                color="blue"
+                badge="+1.2%"
+                kpiName="accuracy"
+              />
+              <EditableKpiCard
+                title="F1 Score"
+                value={kpis.f1Score}
+                unit=""
+                icon={TrendingUp}
+                color="purple"
+                badge="+0.04"
+                kpiName="f1Score"
+              />
+              <EditableKpiCard
+                title="Tiempo de Respuesta"
+                value={kpis.responseTime}
+                unit=" min"
+                icon={Clock}
+                color="cyan"
+                badge="-15 min"
+                kpiName="responseTime"
+              />
+              <EditableKpiCard
+                title="Incidentes Críticos"
+                value={kpis.incidents}
+                unit=""
+                icon={AlertTriangle}
+                color="yellow"
+                kpiName="incidents"
+              />
+              <EditableKpiCard
+                title="Sesgo del Modelo"
+                value={kpis.bias}
+                unit="%"
+                icon={Target}
+                color="amber"
+                badge="+0.5%"
+                kpiName="bias"
+              />
             </div>
 
             {/* Gráficos */}
@@ -399,38 +469,30 @@ function App() {
 
             {/* Métricas Adicionales */}
             <div className="grid gap-6 md:grid-cols-3">
-              <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-white text-lg">Riesgos con Plan</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-4xl font-bold mb-3 text-white">{kpis.risksCovered}%</div>
-                  <Progress value={kpis.risksCovered} className="mb-3 h-3" />
-                  <p className="text-sm text-slate-400">Cobertura de riesgos identificados</p>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-white text-lg">Equipo Formado</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-4xl font-bold mb-3 text-white">{kpis.trainedTeam}%</div>
-                  <Progress value={kpis.trainedTeam} className="mb-3 h-3" />
-                  <p className="text-sm text-slate-400">Personal capacitado en IA ética</p>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm">
-                <CardHeader>
-                  <CardTitle className="text-white text-lg">Cumplimiento Objetivos</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-4xl font-bold mb-3 text-white">{kpis.objectives}%</div>
-                  <Progress value={kpis.objectives} className="mb-3 h-3" />
-                  <p className="text-sm text-slate-400">OKRs trimestrales alcanzados</p>
-                </CardContent>
-              </Card>
+              <EditableKpiCard
+                title="Riesgos con Plan"
+                value={kpis.risksCovered}
+                unit="%"
+                icon={Shield}
+                color="blue"
+                kpiName="risksCovered"
+              />
+              <EditableKpiCard
+                title="Equipo Formado"
+                value={kpis.trainedTeam}
+                unit="%"
+                icon={Users}
+                color="green"
+                kpiName="trainedTeam"
+              />
+              <EditableKpiCard
+                title="Cumplimiento Objetivos"
+                value={kpis.objectives}
+                unit="%"
+                icon={Target}
+                color="purple"
+                kpiName="objectives"
+              />
             </div>
           </TabsContent>
 
@@ -448,7 +510,7 @@ function App() {
 
             <div className="grid gap-6">
               {requisitos.map((req) => (
-                <Card key={req.id} className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm hover:bg-[#1e293b]/70 transition">
+                <Card key={req.id} className="bg-[#1e293b]/50 border-slate-800/50 backdrop-blur-sm hover:bg-[#1e293b]/70 transition group">
                   <CardHeader className="pb-4">
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
@@ -483,9 +545,24 @@ function App() {
                           <strong className="text-slate-300">Frecuencia:</strong> {req.frecuencia}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 min-w-[200px]">
-                        <Progress value={req.progreso} className="flex-1 h-2" />
-                        <span className="text-sm font-semibold text-white w-12">{req.progreso}%</span>
+                      <div className="flex items-center gap-3 min-w-[250px]">
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          value={req.progreso}
+                          onChange={(e) => updateRequisitoProgreso(req.id, parseInt(e.target.value))}
+                          className="flex-1 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer slider"
+                        />
+                        <input
+                          type="number"
+                          value={req.progreso}
+                          onChange={(e) => updateRequisitoProgreso(req.id, parseInt(e.target.value))}
+                          className="w-16 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-sm text-white text-center"
+                          min="0"
+                          max="100"
+                        />
+                        <span className="text-sm font-semibold text-white">%</span>
                       </div>
                     </div>
                   </CardContent>
@@ -533,9 +610,27 @@ function App() {
                         <p className="text-sm text-slate-400 leading-relaxed">{fase.entregables}</p>
                       </div>
                     </div>
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       <p className="text-sm font-semibold text-slate-300">Responsable: {fase.responsable}</p>
-                      <Progress value={fase.progreso} className="h-3" />
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          value={fase.progreso}
+                          onChange={(e) => updateFaseProgreso(index, parseInt(e.target.value))}
+                          className="flex-1 h-3 bg-slate-700 rounded-lg appearance-none cursor-pointer slider"
+                        />
+                        <input
+                          type="number"
+                          value={fase.progreso}
+                          onChange={(e) => updateFaseProgreso(index, parseInt(e.target.value))}
+                          className="w-16 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-sm text-white text-center"
+                          min="0"
+                          max="100"
+                        />
+                        <span className="text-sm font-semibold text-white">%</span>
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -701,7 +796,7 @@ function App() {
             </p>
             <div className="flex items-center gap-4 text-sm text-slate-400">
               <span>Última actualización: {new Date().toLocaleDateString('es-ES')}</span>
-              <Badge variant="outline" className="border-slate-700 text-slate-400">v1.0.0</Badge>
+              <Badge variant="outline" className="border-slate-700 text-slate-400">v2.0.0 - Interactive</Badge>
             </div>
           </div>
         </div>
